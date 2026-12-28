@@ -25,6 +25,7 @@ import {
 } from './server/rubric.js';
 import { createStorage } from './server/storage.js';
 import { generateWritingReview } from './server/aiProvider.js';
+import { submitAttemptSchema, testPackSchema, scoreAttempt } from './server/cbtScoring.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -340,6 +341,109 @@ app.post('/api/reviews/import', requireUnlocked, async (req, res) => {
   } catch (err) {
     console.error('[ExamForge] importReviews error:', err?.message || err);
     res.status(500).json({ error: 'Failed to import reviews.' });
+  }
+});
+
+// ---- Phase 1 RRB NTPC CBT 1 endpoints ----
+
+app.post('/api/cbt/submit-attempt', requireUnlocked, async (req, res) => {
+  const parsed = submitAttemptSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({
+      error: 'Invalid mock attempt submission.',
+      details: parsed.error.issues.slice(0, 3).map((i) => i.message),
+    });
+  }
+
+  const data = parsed.data;
+  const report = scoreAttempt({
+    questions: data.questions,
+    responses: data.responses,
+    timeMsByQuestion: data.timeMsByQuestion,
+  });
+
+  const attemptRecord = {
+    id: data.clientId,
+    clientId: data.clientId,
+    packId: data.packId,
+    packTitle: data.packTitle,
+    mode: data.mode,
+    status: 'submitted',
+    startedAt: data.startedAt,
+    submittedAt: new Date().toISOString(),
+    elapsedSec: data.elapsedSec,
+    markedIds: data.markedIds,
+    responses: data.responses,
+    timeMsByQuestion: data.timeMsByQuestion,
+    questions: data.questions,
+    report,
+    synced: true,
+  };
+
+  try {
+    const saved = await storage.saveAttemptIdempotent(attemptRecord);
+    return res.json({
+      attempt: saved.attempt,
+      duplicate: saved.duplicate,
+    });
+  } catch (err) {
+    console.error('[ExamForge] CBT submit error:', err?.message || err);
+    return res.status(500).json({ error: 'Could not sync attempt to server.' });
+  }
+});
+
+app.get('/api/cbt/attempts', requireUnlocked, async (_req, res) => {
+  try {
+    const attempts = await storage.listAttempts(100);
+    res.json({ attempts });
+  } catch (err) {
+    console.error('[ExamForge] CBT listAttempts error:', err?.message || err);
+    res.status(500).json({ error: 'Failed to load synced mock attempts.' });
+  }
+});
+
+app.get('/api/cbt/packs', requireUnlocked, async (_req, res) => {
+  try {
+    const packs = await storage.listCustomPacks(50);
+    res.json({ packs });
+  } catch (err) {
+    console.error('[ExamForge] CBT listCustomPacks error:', err?.message || err);
+    res.status(500).json({ error: 'Failed to load custom question packs.' });
+  }
+});
+
+app.post('/api/cbt/packs', requireUnlocked, async (req, res) => {
+  const parsed = testPackSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({
+      error: 'Question pack validation failed.',
+      details: parsed.error.issues.slice(0, 3).map((i) => i.message),
+    });
+  }
+  try {
+    const pack = await storage.saveCustomPack({
+      ...parsed.data,
+      isCustom: true,
+      downloadedAt: Date.now(),
+    });
+    res.json({ pack });
+  } catch (err) {
+    console.error('[ExamForge] CBT saveCustomPack error:', err?.message || err);
+    res.status(500).json({ error: 'Failed to save question pack.' });
+  }
+});
+
+app.delete('/api/cbt/packs/:id', requireUnlocked, async (req, res) => {
+  const id = String(req.params.id || '');
+  if (!/^[a-zA-Z0-9_-]{1,80}$/.test(id)) {
+    return res.status(400).json({ error: 'Invalid pack ID.' });
+  }
+  try {
+    const deleted = await storage.deleteCustomPack(id);
+    res.json({ deleted });
+  } catch (err) {
+    console.error('[ExamForge] CBT deleteCustomPack error:', err?.message || err);
+    res.status(500).json({ error: 'Failed to delete question pack.' });
   }
 });
 

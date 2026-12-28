@@ -242,6 +242,73 @@ export function createStorage(config) {
     return { imported, skipped };
   }
 
+  // Fallback stores used only for local development when ADC / Firestore is unavailable.
+  const memAttempts = new Map();
+  const memPacks = new Map();
+
+  async function saveAttemptIdempotent(attempt) {
+    if (!db) {
+      if (memAttempts.has(attempt.clientId)) {
+        return { attempt: memAttempts.get(attempt.clientId), duplicate: true };
+      }
+      memAttempts.set(attempt.clientId, attempt);
+      return { attempt, duplicate: false };
+    }
+    const ref = db.collection('mock_attempts').doc(attempt.clientId);
+    try {
+      await ref.create(attempt);
+      return { attempt, duplicate: false };
+    } catch (err) {
+      if (err?.code === 6 || /ALREADY_EXISTS/i.test(String(err?.message || ''))) {
+        const existing = await ref.get();
+        return { attempt: existing.data() || attempt, duplicate: true };
+      }
+      throw err;
+    }
+  }
+
+  async function listAttempts(limit = 100) {
+    if (!db) {
+      return [...memAttempts.values()]
+        .sort((a, b) => String(b.submittedAt || b.startedAt).localeCompare(String(a.submittedAt || a.startedAt)))
+        .slice(0, limit);
+    }
+    const snap = await db
+      .collection('mock_attempts')
+      .orderBy('submittedAt', 'desc')
+      .limit(limit)
+      .get();
+    return snap.docs.map((doc) => doc.data());
+  }
+
+  async function saveCustomPack(pack) {
+    if (!db) {
+      memPacks.set(pack.id, pack);
+      return pack;
+    }
+    await db.collection('custom_question_packs').doc(pack.id).set(pack);
+    return pack;
+  }
+
+  async function listCustomPacks(limit = 50) {
+    if (!db) {
+      return [...memPacks.values()].slice(0, limit);
+    }
+    const snap = await db.collection('custom_question_packs').limit(limit).get();
+    return snap.docs.map((doc) => doc.data());
+  }
+
+  async function deleteCustomPack(id) {
+    if (!db) {
+      return memPacks.delete(id);
+    }
+    const ref = db.collection('custom_question_packs').doc(id);
+    const snap = await ref.get();
+    if (!snap.exists) return false;
+    await ref.delete();
+    return true;
+  }
+
   return {
     mode: db ? 'firestore' : 'memory',
     getQuota,
@@ -251,5 +318,10 @@ export function createStorage(config) {
     listReviews,
     deleteReview,
     importReviews,
+    saveAttemptIdempotent,
+    listAttempts,
+    saveCustomPack,
+    listCustomPacks,
+    deleteCustomPack,
   };
 }
