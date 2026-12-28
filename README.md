@@ -62,3 +62,7 @@ To switch from Gemini to Claude later, set `AI_PROVIDER=claude` and configure `A
 ## Redeploying to Cloud Run (Preserve Env Vars)
 
 When redeploying `examforge-ielts` on Google Cloud Run Starter Tier (`ancient-facility-t4flp`, region `asia-southeast1`), **never pass `--set-env-vars`** — that replaces all environment variables and wipes `APP_PASSCODE` and `GEMINI_API_KEY`. Omit env flags or use `--update-env-vars` only when adding/changing a specific non-secret setting.
+
+## License
+
+Licensed under the [MIT License](./LICENSE).
