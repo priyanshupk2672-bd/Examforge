@@ -1,49 +1,56 @@
 # ExamForge
 
-Multi-exam preparation PWA (React + TypeScript + Vite) for phone and tablet.
+An offline-first Progressive Web App (PWA) for **RRB NTPC Station Master (CBT 1)** mock tests and **IELTS Writing Task 2** practice, built for phones and tablets.
 
-This app currently includes **Phase 1 RRB NTPC Station Master (CBT 1)** mocks and **IELTS Writing Task 2** practice:
+## Key Features
 
 ### RRB NTPC Station Master (CBT 1)
-- **Original bilingual demo pack (`en` / `hi`):** 30 verified questions across Mathematics, General Intelligence & Reasoning, and General Awareness bundled into 5 offline-ready packs (Mini Mock #1, Daily 10 Mixed Drill, and 3 Sectionals).
-- **Real CBT exam runner:** 5-state question palette (*not visited, not answered, answered, marked, answered & marked*), section tabs, instant EN/HI question toggle, wall-clock timer with auto-submit, monotonic per-question timing, and crash-safe IndexedDB autosave.
-- **CSV / JSON question importer:** validated importer with downloadable CSV template and provenance tracking (`own`, `licensed`, `official_public`, `ai_reviewed`).
-- **Scoring & sync:** `+1` correct / `−⅓` wrong (`CEN 06/2026` pattern), instant offline scoring + idempotent server-side re-scoring (`POST /api/cbt/submit-attempt`).
-- **Mistake Book & Analytics:** automatic wrong-answer logging, bookmarks, Mistake Retry Drill, Speed vs. Accuracy quadrant chart, mock score trend, and 14-day half-life decayed topic mastery with a readiness estimate (labelled *"Estimate, not official"*).
+- **CEN 06/2026 exam pattern:** `+1` correct / `-1/3` negative marking (`100` Qs / `90` min config; Mathematics, General Intelligence & Reasoning, and General Awareness), with an original 30-question demo bank across 5 packs (Mini Mock #1, Daily 10 Mixed Drill, and 3 Sectionals).
+- **Bilingual EN/HI toggle:** Switch question stems, options, and explanations instantly between English and Hindi inside the exam runner, review screen, and Mistake Book (UI stays English).
+- **Real CBT runner:** 5-state question palette (*not visited, not answered, answered, marked, answered & marked*), section tabs, wall-clock timer with auto-submit, and monotonic per-question timing.
+- **RFC-4180 CSV/JSON question importer:** Validated importer with downloadable CSV template and provenance tracking (`own`, `licensed`, `official_public`, `ai_reviewed`).
+- **Mistake Book with retry drills:** Automatic logging of wrong answers, bookmarks, mastery status toggles, and one-tap Mistake Retry Drills.
+- **Speed vs. Accuracy analytics:** Quadrant scatter chart (against the `54s/Q` CBT 1 pace), mock score trend, and 14-day half-life decayed topic mastery with a readiness estimate (labelled *"Estimate, not official"*).
+- **Offline IndexedDB persistence:** Downloaded packs, active attempts, drafts, and mistake history persist locally in IndexedDB (Dexie.js) with crash-safe recovery, plus idempotent server-side re-scoring (`POST /api/cbt/submit-attempt`).
 
 ### IELTS Writing Task 2
-- **10 original Task 2 prompts** across all five question types (Opinion, Discuss Both Views, Advantages & Disadvantages, Problem & Solution, Two-Part Question), with draft and best-estimate badges.
-- **Distraction-free exam editor** with a wall-clock-persisted 40-minute timer, live word counter, under-250-word warning, spellcheck/autocorrect disabled, and continuous IndexedDB autosave (crash-safe recovery).
-- **Structured estimated review** covering Task Response, Coherence & Cohesion, Lexical Resource, Grammatical Range & Accuracy, and Overall (rounded to the nearest `0.5`). Every band is explicitly labelled **"Estimate, not official"**. Includes quoted sentences from your essay, top 3 fixes, and a rewrite of your weakest paragraph.
-- **Graceful no-key fallback**: when no AI key is configured, returns clearly marked sample feedback plus a **Copy for review** button (question + essay + marking instructions).
-- **Essay history** with a band progress trend chart, source filters, and validated **Export / Import JSON** backup buttons.
-- **Server-side passcode gate** (`APP_PASSCODE`, constant-time verification, HMAC-signed `HttpOnly` cookie, brute-force rate limit, fail-closed in production).
-- **Server-enforced daily cap** (`10` AI reviews per day, reset at midnight IST, persisted atomically in Firestore Enterprise).
+- **10 original Task 2 prompts** across all five formats (Opinion, Discuss Both Views, Advantages & Disadvantages, Problem & Solution, Two-Part Question).
+- **Distraction-free editor:** Wall-clock-persisted 40-minute timer, live word count, under-250-word warning, spellcheck/autocorrect disabled, and continuous IndexedDB autosave.
+- **Estimated band review:** Scores for Task Response, Coherence & Cohesion, Lexical Resource, Grammatical Range & Accuracy, and Overall (nearest `0.5`), every band labelled **"Estimate, not official"**, with verified sentence quotes, top 3 fixes, and a weakest-paragraph rewrite.
+- **No-key fallback & history:** Clearly marked sample feedback plus a **Copy for review** button when no AI key is configured; progress chart and validated JSON **Export / Import**.
+- **Security & quotas:** Server-checked passcode gate (`APP_PASSCODE`, constant-time check, `HttpOnly` HMAC session cookie, IP rate limit) and server-enforced `10` AI reviews/day limit (midnight IST reset).
 
-## Local Development
+## Tech Stack
 
-1. Install dependencies:
+- **Frontend:** TypeScript, React 18, Vite, `vite-plugin-pwa` (Workbox service worker), Vanilla CSS
+- **Local storage:** IndexedDB via Dexie.js (`dexie`, `dexie-react-hooks`)
+- **Backend:** Node.js (22+), Express, Zod validation, Firebase Admin SDK (Firestore Enterprise)
+- **AI adapter:** Pluggable REST provider supporting Gemini (`gemini-3.8-flash`, default) and Anthropic Claude (`claude-sonnet-5-6` / `claude-haiku-5-5`)
+
+## Local Setup
+
+1. **Install dependencies:**
    ```bash
    npm install
    ```
-2. Copy `.env.example` to `.env` (never commit `.env`) and set local variables:
+2. **Configure environment variables** (copy `.env.example` to `.env` — never commit `.env` or real secrets):
    ```bash
    export APP_PASSCODE="your-local-passcode"
    export GEMINI_API_KEY="your-gemini-key" # optional; omit for sample feedback mode
    ```
-3. Run tests and build:
+3. **Run tests and production build:**
    ```bash
    npm test
    npm run build
    ```
-4. Start the server (serves API + built PWA on port `8080`):
+4. **Start the server** (serves the API and built PWA on `http://localhost:8080`):
    ```bash
    npm start
    ```
 
-## Server Secrets & AI Provider Switching
+## Environment Variables
 
-Never put `APP_PASSCODE`, `GEMINI_API_KEY`, or `ANTHROPIC_API_KEY` in client code, `VITE_*` variables, or GitHub.
+Never place `APP_PASSCODE`, `GEMINI_API_KEY`, or `ANTHROPIC_API_KEY` in client code, `VITE_*` variables, or GitHub.
 
 | Variable | Purpose | Default |
 | --- | --- | --- |
@@ -57,7 +64,7 @@ Never put `APP_PASSCODE`, `GEMINI_API_KEY`, or `ANTHROPIC_API_KEY` in client cod
 | `GCP_PROJECT_ID` | Google Cloud project ID | `ancient-facility-t4flp` |
 | `FIRESTORE_DATABASE_ID` | Firestore Enterprise named database ID | `examforge-db` |
 
-To switch from Gemini to Claude later, set `AI_PROVIDER=claude` and configure `ANTHROPIC_API_KEY` as a server secret (optionally `AI_MODEL=claude-haiku-5-5` for lower cost or `claude-sonnet-5-6` for higher quality).
+To switch from Gemini to Claude later, set `AI_PROVIDER=claude` and configure `ANTHROPIC_API_KEY` on the server (optionally `AI_MODEL=claude-haiku-5-5` or `claude-sonnet-5-6`).
 
 ## Redeploying to Cloud Run (Preserve Env Vars)
 
@@ -65,4 +72,4 @@ When redeploying `examforge-ielts` on Google Cloud Run Starter Tier (`ancient-fa
 
 ## License
 
-Licensed under the [MIT License](./LICENSE).
+This project is licensed under the [MIT License](./LICENSE).
