@@ -50,3 +50,7 @@ Never put `APP_PASSCODE`, `GEMINI_API_KEY`, or `ANTHROPIC_API_KEY` in client cod
 | `FIRESTORE_DATABASE_ID` | Firestore Enterprise named database ID | `examforge-db` |
 
 To switch from Gemini to Claude later, set `AI_PROVIDER=claude` and configure `ANTHROPIC_API_KEY` as a server secret (optionally `AI_MODEL=claude-haiku-5-5` for lower cost or `claude-sonnet-5-6` for higher quality).
+
+## Redeploying to Cloud Run (Preserve Env Vars)
+
+When redeploying `examforge-ielts` on Google Cloud Run Starter Tier (`ancient-facility-t4flp`, region `asia-southeast1`), **never pass `--set-env-vars`** — that replaces all environment variables and wipes `APP_PASSCODE` and `GEMINI_API_KEY`. Omit env flags or use `--update-env-vars` only when adding/changing a specific non-secret setting.
