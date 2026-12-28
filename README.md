@@ -2,8 +2,16 @@
 
 Multi-exam preparation PWA (React + TypeScript + Vite) for phone and tablet.
 
-This first milestone implements **IELTS Writing Task 2** practice ahead of Phase 1 Station Master mocks:
+This app currently includes **Phase 1 RRB NTPC Station Master (CBT 1)** mocks and **IELTS Writing Task 2** practice:
 
+### RRB NTPC Station Master (CBT 1)
+- **Original bilingual demo pack (`en` / `hi`):** 30 verified questions across Mathematics, General Intelligence & Reasoning, and General Awareness bundled into 5 offline-ready packs (Mini Mock #1, Daily 10 Mixed Drill, and 3 Sectionals).
+- **Real CBT exam runner:** 5-state question palette (*not visited, not answered, answered, marked, answered & marked*), section tabs, instant EN/HI question toggle, wall-clock timer with auto-submit, monotonic per-question timing, and crash-safe IndexedDB autosave.
+- **CSV / JSON question importer:** validated importer with downloadable CSV template and provenance tracking (`own`, `licensed`, `official_public`, `ai_reviewed`).
+- **Scoring & sync:** `+1` correct / `−⅓` wrong (`CEN 06/2026` pattern), instant offline scoring + idempotent server-side re-scoring (`POST /api/cbt/submit-attempt`).
+- **Mistake Book & Analytics:** automatic wrong-answer logging, bookmarks, Mistake Retry Drill, Speed vs. Accuracy quadrant chart, mock score trend, and 14-day half-life decayed topic mastery with a readiness estimate (labelled *"Estimate, not official"*).
+
+### IELTS Writing Task 2
 - **10 original Task 2 prompts** across all five question types (Opinion, Discuss Both Views, Advantages & Disadvantages, Problem & Solution, Two-Part Question), with draft and best-estimate badges.
 - **Distraction-free exam editor** with a wall-clock-persisted 40-minute timer, live word counter, under-250-word warning, spellcheck/autocorrect disabled, and continuous IndexedDB autosave (crash-safe recovery).
 - **Structured estimated review** covering Task Response, Coherence & Cohesion, Lexical Resource, Grammatical Range & Accuracy, and Overall (rounded to the nearest `0.5`). Every band is explicitly labelled **"Estimate, not official"**. Includes quoted sentences from your essay, top 3 fixes, and a rewrite of your weakest paragraph.

@@ -111,6 +111,45 @@
         "feedback",
         "createdAt"
       ]
+    },
+    "MockAttempt": {
+      "title": "CBT Mock Attempt",
+      "description": "Idempotent server-scored RRB NTPC CBT 1 mock attempt keyed by clientId.",
+      "type": "object",
+      "properties": {
+        "clientId": {
+          "type": "string",
+          "description": "Client-generated idempotent attempt identifier.",
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "packId": { "type": "string", "maxLength": 80 },
+        "packTitle": { "type": "string", "maxLength": 160 },
+        "mode": { "type": "string", "maxLength": 30 },
+        "status": { "type": "string", "maxLength": 20 },
+        "startedAt": { "type": "string", "maxLength": 40 },
+        "submittedAt": { "type": "string", "maxLength": 40 },
+        "elapsedSec": { "type": "integer" },
+        "report": { "type": "object" }
+      },
+      "required": ["clientId", "packId", "packTitle", "status", "startedAt", "submittedAt", "report"]
+    },
+    "CustomQuestionPack": {
+      "title": "Custom Question Pack",
+      "description": "Validated user-imported CSV/JSON question pack stored for offline download and sync.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "title": { "type": "string", "maxLength": 160 },
+        "sourceLicense": { "type": "string", "maxLength": 30 },
+        "durationSec": { "type": "integer" },
+        "questions": { "type": "array" }
+      },
+      "required": ["id", "title", "sourceLicense", "durationSec", "questions"]
     }
   },
   "firestore": {
@@ -121,6 +160,14 @@
     "/writing_reviews/{reviewId}": {
       "schema": "WritingReview",
       "description": "Server-only submitted essays and feedback accessible behind the passcode gate."
+    },
+    "/mock_attempts/{clientId}": {
+      "schema": "MockAttempt",
+      "description": "Server-only idempotent CBT mock attempts re-scored server-side behind the passcode gate."
+    },
+    "/custom_question_packs/{packId}": {
+      "schema": "CustomQuestionPack",
+      "description": "Server-only validated imported question packs behind the passcode gate."
     }
   }
 }

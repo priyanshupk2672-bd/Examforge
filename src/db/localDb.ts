@@ -1,5 +1,13 @@
 import Dexie, { type Table } from 'dexie';
-import type { EssayDraft, HistoryExportPayload, WritingReviewRecord } from '../types';
+import type {
+  CbtAttemptRecord,
+  CbtQuestion,
+  EssayDraft,
+  HistoryExportPayload,
+  MistakeEntryRecord,
+  TestPack,
+  WritingReviewRecord,
+} from '../types';
 
 export interface AppSetting {
   key: string;
@@ -10,6 +18,9 @@ class ExamForgeLocalDB extends Dexie {
   drafts!: Table<EssayDraft, string>;
   reviews!: Table<WritingReviewRecord, string>;
   settings!: Table<AppSetting, string>;
+  testPacks!: Table<TestPack, string>;
+  attempts!: Table<CbtAttemptRecord, string>;
+  mistakes!: Table<MistakeEntryRecord, string>;
 
   constructor() {
     super('examforge_local_v1');
@@ -18,10 +29,97 @@ class ExamForgeLocalDB extends Dexie {
       reviews: 'id, promptId, createdAt',
       settings: 'key',
     });
+    this.version(2).stores({
+      drafts: 'promptId, updatedAt',
+      reviews: 'id, promptId, createdAt',
+      settings: 'key',
+      testPacks: 'id, examCode, kind, downloadedAt',
+      attempts: 'id, clientId, packId, status, startedAt, submittedAt',
+      mistakes: 'id, questionId, lastWrongAt, bookmarked, resolved',
+    });
   }
 }
 
 export const localDb = new ExamForgeLocalDB();
+
+// ---- CBT Packs ----
+
+export async function saveTestPackLocally(pack: TestPack): Promise<void> {
+  await localDb.testPacks.put({ ...pack, downloadedAt: pack.downloadedAt || Date.now() });
+}
+
+export async function mergeCustomPacksLocally(packs: TestPack[]): Promise<void> {
+  if (packs.length === 0) return;
+  await localDb.testPacks.bulkPut(
+    packs.map((p) => ({ ...p, downloadedAt: p.downloadedAt || Date.now(), isCustom: true }))
+  );
+}
+
+export async function deleteTestPackLocally(id: string): Promise<void> {
+  await localDb.testPacks.delete(id);
+}
+
+// ---- CBT Attempts (crash-safe) ----
+
+export async function saveAttemptLocally(attempt: CbtAttemptRecord): Promise<void> {
+  await localDb.attempts.put(attempt);
+}
+
+export async function getActiveAttempt(): Promise<CbtAttemptRecord | undefined> {
+  const list = await localDb.attempts.where('status').equals('in_progress').toArray();
+  return list.sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0];
+}
+
+export async function mergeAttemptsLocally(attempts: CbtAttemptRecord[]): Promise<void> {
+  if (attempts.length === 0) return;
+  await localDb.attempts.bulkPut(attempts);
+}
+
+export async function deleteAttemptLocally(id: string): Promise<void> {
+  await localDb.attempts.delete(id);
+}
+
+// ---- Mistake Book ----
+
+export async function logMistakeLocally(question: CbtQuestion): Promise<void> {
+  const existing = await localDb.mistakes.get(question.id);
+  await localDb.mistakes.put({
+    id: question.id,
+    questionId: question.id,
+    question,
+    wrongCount: (existing?.wrongCount || 0) + 1,
+    lastWrongAt: new Date().toISOString(),
+    bookmarked: existing?.bookmarked || false,
+    resolved: false,
+  });
+}
+
+export async function toggleBookmarkLocally(question: CbtQuestion): Promise<boolean> {
+  const existing = await localDb.mistakes.get(question.id);
+  const nextBookmarked = !existing?.bookmarked;
+  await localDb.mistakes.put({
+    id: question.id,
+    questionId: question.id,
+    question,
+    wrongCount: existing?.wrongCount || 0,
+    lastWrongAt: existing?.lastWrongAt || new Date().toISOString(),
+    bookmarked: nextBookmarked,
+    resolved: existing?.resolved || false,
+  });
+  return nextBookmarked;
+}
+
+export async function setMistakeResolved(questionId: string, resolved: boolean): Promise<void> {
+  const existing = await localDb.mistakes.get(questionId);
+  if (!existing) return;
+  await localDb.mistakes.put({ ...existing, resolved });
+}
+
+export async function removeMistakeLocally(questionId: string): Promise<void> {
+  await localDb.mistakes.delete(questionId);
+}
+
+// ---- IELTS Drafts & Reviews ----
 
 export async function saveDraft(draft: EssayDraft): Promise<void> {
   await localDb.drafts.put(draft);
@@ -87,7 +185,11 @@ function isValidReview(raw: unknown): raw is WritingReviewRecord {
   for (const key of ['taskResponse', 'coherenceCohesion', 'lexicalResource', 'grammaticalRange']) {
     if (!c[key] || !isHalfBand(c[key].band) || typeof c[key].summary !== 'string') return false;
   }
-  return Array.isArray(f.mistakes) && Array.isArray(f.topThreeFixes) && Boolean(f.weakestParagraphRewrite);
+  return (
+    Array.isArray(f.mistakes) &&
+    Array.isArray(f.topThreeFixes) &&
+    Boolean(f.weakestParagraphRewrite)
+  );
 }
 
 function isValidDraft(raw: unknown): raw is EssayDraft {
@@ -118,7 +220,9 @@ export async function parseAndImportHistoryJson(
       : null;
 
   if (!rawReviews) {
-    throw new Error('This file does not look like an ExamForge history export (missing "reviews" list).');
+    throw new Error(
+      'This file does not look like an ExamForge history export (missing "reviews" list).'
+    );
   }
 
   const existingReviewIds = new Set(await localDb.reviews.toCollection().primaryKeys());

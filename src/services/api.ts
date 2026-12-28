@@ -105,3 +105,54 @@ export function importReviewsToServer(
     body: JSON.stringify({ reviews }),
   });
 }
+
+// ---- Phase 1 RRB NTPC CBT 1 ----
+
+export function submitCbtAttempt(
+  attempt: import('../types').CbtAttemptRecord
+): Promise<{ attempt: import('../types').CbtAttemptRecord; duplicate: boolean }> {
+  return requestJson('/api/cbt/submit-attempt', {
+    method: 'POST',
+    body: JSON.stringify({
+      clientId: attempt.clientId,
+      packId: attempt.packId,
+      packTitle: attempt.packTitle,
+      mode: attempt.mode,
+      startedAt: attempt.startedAt,
+      elapsedSec: Math.max(0, Math.round(attempt.elapsedSec)),
+      responses: attempt.responses,
+      timeMsByQuestion: Object.fromEntries(
+        Object.entries(attempt.timeMsByQuestion || {}).map(([k, v]) => [k, Math.max(0, Math.round(v))])
+      ),
+      markedIds: attempt.markedIds,
+      questions: attempt.questions,
+    }),
+  });
+}
+
+export function fetchServerAttempts(): Promise<{
+  attempts: import('../types').CbtAttemptRecord[];
+}> {
+  return requestJson('/api/cbt/attempts');
+}
+
+export function fetchServerCustomPacks(): Promise<{
+  packs: import('../types').TestPack[];
+}> {
+  return requestJson('/api/cbt/packs');
+}
+
+export function saveServerCustomPack(
+  pack: import('../types').TestPack
+): Promise<{ pack: import('../types').TestPack }> {
+  return requestJson('/api/cbt/packs', {
+    method: 'POST',
+    body: JSON.stringify(pack),
+  });
+}
+
+export function deleteServerCustomPack(id: string): Promise<{ deleted: boolean }> {
+  return requestJson(`/api/cbt/packs/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
