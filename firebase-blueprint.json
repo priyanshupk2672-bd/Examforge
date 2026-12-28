@@ -1,0 +1,126 @@
+{
+  "entities": {
+    "DailyUsage": {
+      "title": "Daily AI Usage",
+      "description": "Server-owned daily counter enforcing the 10 AI reviews per day cap (reset at midnight IST).",
+      "type": "object",
+      "properties": {
+        "dateKey": {
+          "type": "string",
+          "description": "IST calendar date key in YYYY-MM-DD format.",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "count": {
+          "type": "integer",
+          "description": "Number of AI reviews consumed on this date."
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Configured daily cap (default 10)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp of last counter update.",
+          "maxLength": 40
+        }
+      },
+      "required": ["dateKey", "count", "limit", "updatedAt"]
+    },
+    "WritingReview": {
+      "title": "Writing Review",
+      "description": "Server-persisted IELTS Writing Task 2 essay submission and estimated band feedback.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "UUID identifier for the review record.",
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "promptId": {
+          "type": "string",
+          "description": "ID of the Task 2 prompt answered.",
+          "maxLength": 80
+        },
+        "promptTitle": {
+          "type": "string",
+          "description": "Short display title of the prompt.",
+          "maxLength": 200
+        },
+        "promptText": {
+          "type": "string",
+          "description": "Full question statement shown to the learner.",
+          "maxLength": 2000
+        },
+        "promptType": {
+          "type": "string",
+          "description": "Task 2 question type category.",
+          "maxLength": 60
+        },
+        "essay": {
+          "type": "string",
+          "description": "Learner submitted essay text.",
+          "maxLength": 20000
+        },
+        "wordCount": {
+          "type": "integer",
+          "description": "Word count computed server-side."
+        },
+        "timeSpentSec": {
+          "type": "integer",
+          "description": "Elapsed seconds spent writing."
+        },
+        "source": {
+          "type": "string",
+          "description": "Whether feedback came from live ai, sample fallback, or import.",
+          "maxLength": 20
+        },
+        "provider": {
+          "type": "string",
+          "description": "AI provider identifier (gemini, claude, or sample).",
+          "maxLength": 40
+        },
+        "model": {
+          "type": "string",
+          "description": "Model ID used to generate the review.",
+          "maxLength": 80
+        },
+        "usage": {
+          "type": "object",
+          "description": "Optional token usage counts recorded for live AI reviews."
+        },
+        "feedback": {
+          "type": "object",
+          "description": "Structured estimated band scores, mistake quotes, top 3 fixes, and paragraph rewrite."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO creation timestamp.",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "id",
+        "promptId",
+        "promptTitle",
+        "promptText",
+        "essay",
+        "wordCount",
+        "source",
+        "feedback",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/ai_daily_usage/{dateKey}": {
+      "schema": "DailyUsage",
+      "description": "Server-only atomic daily AI review quota counters."
+    },
+    "/writing_reviews/{reviewId}": {
+      "schema": "WritingReview",
+      "description": "Server-only submitted essays and feedback accessible behind the passcode gate."
+    }
+  }
+}

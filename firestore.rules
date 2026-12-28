@@ -1,0 +1,39 @@
+rules_version = '2';
+
+// Assumed Data Model:
+//   Collection ai_daily_usage (ID: YYYY-MM-DD in Asia/Kolkata) ->
+//     fields: dateKey: string (required, immutable, size == 10),
+//             count: int (required, >= 0), limit: int (required, > 0), updatedAt: string (required, size <= 40)
+//   Collection writing_reviews (ID: review UUID) ->
+//     fields: id: string (required, size <= 80), promptId: string (required, size <= 80),
+//             promptTitle: string (required, size <= 200), promptText: string (required, size <= 2000),
+//             promptType: string (optional, size <= 60), essay: string (required, size <= 20000),
+//             wordCount: int (required), timeSpentSec: int (optional),
+//             source: string (required, size <= 20), provider: string (optional, size <= 40),
+//             model: string (optional, size <= 80), feedback: map (required),
+//             createdAt: string (required, size <= 40)
+//
+// Access Matrix:
+//   This app protects access with a server-verified passcode secret (APP_PASSCODE)
+//   rather than browser-side Firebase Auth. All Firestore reads and writes go
+//   exclusively through the backend server using the Firebase Admin SDK after
+//   verifying the HttpOnly session cookie.
+//   Collection ai_daily_usage -> get/list/create/update/delete: server Admin SDK only (deny all client access).
+//   Collection writing_reviews -> get/list/create/update/delete: server Admin SDK only (deny all client access).
+//   All other paths -> deny all client access.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /ai_daily_usage/{dateKey} {
+      allow read, write: if false;
+    }
+
+    match /writing_reviews/{reviewId} {
+      allow read, write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
